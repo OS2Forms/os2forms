@@ -5,6 +5,8 @@
  * Installation and database schema for OS2Forms Metadata.
  */
 
+use Drupal\os2forms_metadata\MetadataStorage;
+
 /**
  * Implements hook_schema().
  *
@@ -28,7 +30,7 @@ function os2forms_metadata_schema(): array {
   ];
 
   return [
-    'os2forms_metadata' => [
+    MetadataStorage::STORAGE_TABLE => [
       'description' => 'Persistent Webform metadata, independent of submission records and configuration exports.',
       'fields' => [
         'webform_uuid' => [
@@ -84,7 +86,7 @@ function os2forms_metadata_install(): void {
 
     // The owner is our best guess for the last editor; no history exists.
     // Leave creation/modification dates NULL and preserve existing metadata.
-    $database->merge('os2forms_metadata')
+    $database->merge(MetadataStorage::STORAGE_TABLE)
       ->insertFields([
         'created_uid' => $webform->getOwnerId() ?: NULL,
         'created_username' => $owner ? $owner->getAccountName() : NULL,

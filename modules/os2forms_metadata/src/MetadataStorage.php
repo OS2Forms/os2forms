@@ -13,6 +13,11 @@ use Drupal\Core\Database\Query\Merge;
 class MetadataStorage {
 
   /**
+   * The database table storing Webform metadata.
+   */
+  public const STORAGE_TABLE = 'os2forms_metadata';
+
+  /**
    * Constructs the metadata storage service.
    */
   public function __construct(
@@ -45,7 +50,7 @@ class MetadataStorage {
       return [];
     }
 
-    $rows = $this->database->select('os2forms_metadata', 'metadata')
+    $rows = $this->database->select(self::STORAGE_TABLE, 'metadata')
       ->fields('metadata')
       ->condition('webform_uuid', $uuids, 'IN')
       ->execute()
@@ -61,7 +66,7 @@ class MetadataStorage {
    */
   public function create(string $uuid, ?int $uid, string $username): void {
     $timestamp = $this->time->getRequestTime();
-    $result = $this->database->merge('os2forms_metadata')
+    $result = $this->database->merge(self::STORAGE_TABLE)
       ->insertFields([
         'created' => $timestamp,
         'created_uid' => $uid,
@@ -81,7 +86,7 @@ class MetadataStorage {
    * Records a form update without changing its creator or submission history.
    */
   public function update(string $uuid, ?int $uid, string $username): void {
-    $this->database->merge('os2forms_metadata')
+    $this->database->merge(self::STORAGE_TABLE)
       ->key('webform_uuid', $uuid)
       ->fields([
         'changed' => $this->time->getRequestTime(),
@@ -98,7 +103,7 @@ class MetadataStorage {
    * The caller decides whether the submission qualifies for tracking.
    */
   public function recordSubmission(string $uuid, int $timestamp): void {
-    $this->database->merge('os2forms_metadata')
+    $this->database->merge(self::STORAGE_TABLE)
       ->key('webform_uuid', $uuid)
       ->fields(['latest_submission' => $timestamp])
       ->execute();
@@ -109,7 +114,7 @@ class MetadataStorage {
    * Deletes metadata belonging to a deleted form.
    */
   public function delete(string $uuid): void {
-    $this->database->delete('os2forms_metadata')
+    $this->database->delete(self::STORAGE_TABLE)
       ->condition('webform_uuid', $uuid)
       ->execute();
     $this->invalidate($uuid);

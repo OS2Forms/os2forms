@@ -1,8 +1,8 @@
 # OS2Forms Metadata
 
 Tracks Webform creation, modification, creator/editor UID and username snapshots,
-and the latest completed submission date. Displays the data in the overview and
-under **Settings > OS2Forms**.
+and the latest completed submission date. Displays the data in the webform overview
+and under each webform's **Settings > OS2Forms**.
 
 **Download CSV** exports all accessible forms using semicolons, regardless of
 filters or pagination. Dates use Drupal's site timezone and existing permissions
@@ -23,6 +23,19 @@ drush cr
 Existing forms use their current owner as the initial creator/editor. Unknown
 historical dates remain empty; the latest submission date comes from surviving
 completed submissions. Previously deleted submissions cannot be recovered.
+
+## Compatibility
+
+This module replaces Webform's list builder with `WebformMetadataListBuilder` to
+add metadata columns, sorting, and the CSV download link to the webform overview.
+
+Drupal uses one list builder per entity type. Sites that already override the
+Webform list builder must integrate the two implementations, for example by
+extending `WebformMetadataListBuilder` in their custom list builder. Otherwise,
+whichever override runs last takes effect. 
+
+Metadata tracking and the per-webform
+metadata display under **Settings > OS2Forms** work independently of this override.
 
 ## Behavior
 

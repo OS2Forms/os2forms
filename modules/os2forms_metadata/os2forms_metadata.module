@@ -55,7 +55,7 @@ function os2forms_metadata_form_webform_os2forms_settings_form_alter(array &$for
     '#type' => 'details',
     '#title' => t('OS2Forms Metadata'),
     '#open' => FALSE,
-    '#weight' => 100,
+    '#weight' => 99,
     '#cache' => [
       'tags' => [
         'os2forms_metadata:' . $webform->uuid(),

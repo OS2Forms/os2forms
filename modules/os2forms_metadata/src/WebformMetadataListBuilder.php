@@ -153,7 +153,6 @@ class WebformMetadataListBuilder extends WebformEntityListBuilder {
     $ids = $storage->getQuery()
       ->accessCheck(FALSE)
       ->sort('title')
-      ->sort('id')
       ->execute();
     $webforms = $storage->loadMultiple($ids);
     // Use the same form access rules as the standard Webform overview.

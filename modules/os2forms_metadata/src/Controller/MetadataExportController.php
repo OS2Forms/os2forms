@@ -59,6 +59,7 @@ class MetadataExportController extends ControllerBase {
 
     // Operation links are not useful in the CSV.
     unset($header['operations']);
+    $header = ['webform_uuid' => 'webform_uuid'] + $header;
 
     $output = fopen('php://output', 'wb');
     if ($output === FALSE) {
@@ -74,6 +75,7 @@ class MetadataExportController extends ControllerBase {
       if (!$row) {
         continue;
       }
+      $row['webform_uuid'] = $webform->uuid();
       $values = [];
       foreach (array_keys($header) as $key) {
         $values[] = $this->cellToText($row[$key]);
