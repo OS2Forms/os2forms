@@ -32,7 +32,7 @@ add metadata columns, sorting, and the CSV download link to the webform overview
 Drupal uses one list builder per entity type. Sites that already override the
 Webform list builder must integrate the two implementations, for example by
 extending `WebformMetadataListBuilder` in their custom list builder. Otherwise,
-whichever override runs last takes effect. 
+whichever override runs last takes effect.
 
 Metadata tracking and the per-webform
 metadata display under **Settings > OS2Forms** work independently of this override.
