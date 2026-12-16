@@ -22,6 +22,11 @@ The signature server consists of two parts. A frontend module
 4. If the form requires an email handler, ensure the trigger is set to **...when submission is locked** in the handler’s
 *Additional settings*.
 
+If digital signature is used in combination with digital post it is important
+that the digtial post handler has a lower weight than the digital signature
+handler. In other words, the digital post handler must be above the digital
+signature handler on the handler page.
+
 > [!NOTE]
 > Prior to this release, the attachment element exposed `Digital signature` and `Digital signature position` properties
 > directly. These settings have moved to the handler. Existing forms are migrated automatically by

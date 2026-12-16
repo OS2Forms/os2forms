@@ -33,8 +33,11 @@ function os2forms_digital_signature_webform_submission_form_alter(array &$form, 
   $webform = $webformSubmission->getWebform();
 
   // Checking for os2forms_digital_signature handler presence.
-  foreach ($webform->getHandlers()->getConfiguration() as $handlerConf) {
-    if ($handlerConf['id'] == 'os2forms_digital_signature') {
+  foreach ($webform->getHandlers() as $handler) {
+    if (!$handler->isEnabled()) {
+      continue;
+    }
+    if ($handler->getPluginId() == 'os2forms_digital_signature') {
       $config = \Drupal::config('webform.settings');
       $settings = $config->get('settings');
 

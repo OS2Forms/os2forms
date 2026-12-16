@@ -11,6 +11,10 @@ before starting to add changes. Use example [placed in the end of the page](#exa
 
 ## [Unreleased]
 
+- [PR-407](https://github.com/OS2Forms/os2forms/pull/407)
+  Make sure digital post context is set when rendering pdf during digital
+  signature.
+
 ## [6.2.0] 2026-11-24
 
 - [PR-307](https://github.com/OS2Forms/os2forms/pull/307)

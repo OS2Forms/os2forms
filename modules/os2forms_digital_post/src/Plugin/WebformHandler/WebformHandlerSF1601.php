@@ -412,6 +412,22 @@ final class WebformHandlerSF1601 extends WebformHandlerBase {
   /**
    * {@inheritdoc}
    *
+   * The digital post context needs to be set during preSave in case a
+   * digital signature handler is in involved. This is to ensure address html
+   * is injected during the rendering of the attachment pdf for signing, cf.
+   * Os2formsDigitalPostSubscriber::onPrintRender.
+   *
+   * @phpstan-return void
+   */
+  public function preSave(WebformSubmissionInterface $webform_submission) {
+    parent::preSave($webform_submission);
+
+    $this->helper->setContext($webform_submission, $this->handler_id);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
    * @phpstan-return void
    */
   public function postSave(WebformSubmissionInterface $webformSubmission, $update = TRUE) {

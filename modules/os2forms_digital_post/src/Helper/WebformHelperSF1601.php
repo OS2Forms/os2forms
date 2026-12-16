@@ -9,6 +9,7 @@ use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\advancedqueue\Entity\QueueInterface;
 use Drupal\advancedqueue\Job;
 use Drupal\advancedqueue\JobResult;
+use Drupal\os2forms_digital_post\EventSubscriber\Os2formsDigitalPostSubscriber;
 use Drupal\os2forms_digital_post\Exception\InvalidRecipientIdentifierElementException;
 use Drupal\os2forms_digital_post\Exception\RuntimeException;
 use Drupal\os2forms_digital_post\Exception\SubmissionNotFoundException;
@@ -63,31 +64,40 @@ final class WebformHelperSF1601 implements LoggerInterface {
     #[Autowire(service: 'logger.channel.os2forms_digital_post_submission')]
     private readonly LoggerChannelInterface $submissionLogger,
     private readonly DigitalPostHelper $digitalPostHelper,
+    private readonly Os2formsDigitalPostSubscriber $digitalPostSubscriber,
   ) {
     $this->webformSubmissionStorage = $entityTypeManager->getStorage('webform_submission');
     $this->queueStorage = $entityTypeManager->getStorage('advancedqueue_queue');
   }
 
   /**
-   * Send digital post.
-   *
-   * @param \Drupal\webform\WebformSubmissionInterface $submission
-   *   The submission.
-   * @param array $handlerSettings
-   *   The Handler settings.
-   * @param array $submissionData
-   *   Submission data. Only for overriding during testing and development.
-   *
-   * @return array
-   *   [The response, The kombi post message].
-   *
-   * @phpstan-param array<string, mixed> $handlerSettings
-   * @phpstan-param array<string, mixed> $submissionData
-   * @phpstan-return array<int, mixed>
+   * Set digtial post context.
    */
-  public function sendDigitalPost(WebformSubmissionInterface $submission, array $handlerSettings, array $submissionData = []): array {
-    $submissionData = $submissionData + $submission->getData();
+  public function setContext(WebformSubmissionInterface $submission, string $handlerId) {
+    $submissionData = $submission->getData();
 
+    $lookupResult = NULL;
+    $senderAddress = '';
+
+    try {
+      $handlerSettings = $submission->getWebform()->getHandler($handlerId)->getSettings();
+      $senderAddress = $handlerSettings[WebformHandlerSF1601::MEMO_MESSAGE][WebformHandlerSF1601::SENDER_ADDRESS] ?? '';
+      [, , $lookupResult] = $this->fetchRecipient($handlerSettings, $submissionData);
+
+    }
+    catch (\Exception $e) {
+      // This is run when user submits a webform. We don't want lookup error
+      // to stop submission. Any lookup errors will be triggered later and
+      // handled appropriately.
+    }
+
+    $this->digitalPostSubscriber->setDigitalPostContext($submission, $lookupResult, $senderAddress);
+  }
+
+  /**
+   * Fetch recipient data.
+   */
+  private function fetchRecipient(array $handlerSettings, array $submissionData) {
     $handlerMessageSettings = $handlerSettings[WebformHandlerSF1601::MEMO_MESSAGE];
     $recipientIdentifierKey = $handlerMessageSettings[WebformHandlerSF1601::RECIPIENT_ELEMENT] ?? NULL;
     if (NULL === $recipientIdentifierKey) {
@@ -98,7 +108,7 @@ final class WebformHelperSF1601 implements LoggerInterface {
 
       $this->error($message, $context);
       throw new InvalidRecipientIdentifierElementException(str_replace(array_keys($context), array_values($context),
-        $message));
+            $message));
     }
 
     $recipientIdentifier = $submissionData[$recipientIdentifierKey] ?? NULL;
@@ -121,7 +131,7 @@ final class WebformHelperSF1601 implements LoggerInterface {
 
       $this->error($message, $context);
       throw new InvalidRecipientIdentifierElementException(str_replace(array_keys($context), array_values($context),
-        $message));
+            $message));
     }
 
     // Remove all non-digits from recipient identifier.
@@ -153,7 +163,34 @@ final class WebformHelperSF1601 implements LoggerInterface {
       $recipientIdentifierType = 'CPR';
     }
 
+    return [$recipientIdentifier, $recipientIdentifierType, $lookupResult];
+  }
+
+  /**
+   * Send digital post.
+   *
+   * @param \Drupal\webform\WebformSubmissionInterface $submission
+   *   The submission.
+   * @param array $handlerSettings
+   *   The Handler settings.
+   * @param array $submissionData
+   *   Submission data. Only for overriding during testing and development.
+   *
+   * @return array
+   *   [The response, The kombi post message].
+   *
+   * @phpstan-param array<string, mixed> $handlerSettings
+   * @phpstan-param array<string, mixed> $submissionData
+   * @phpstan-return array<int, mixed>
+   */
+  public function sendDigitalPost(WebformSubmissionInterface $submission, array $handlerSettings, array $submissionData = []): array {
+    $submissionData = $submissionData + $submission->getData();
+
+    [$recipientIdentifier, $recipientIdentifierType, $lookupResult] = $this->fetchRecipient($handlerSettings, $submissionData);
+
     $senderSettings = $this->settings->getSender();
+
+    $handlerMessageSettings = $handlerSettings[WebformHandlerSF1601::MEMO_MESSAGE];
     $messageOptions = [
       self::RECIPIENT_IDENTIFIER_TYPE => $recipientIdentifierType,
       self::RECIPIENT_IDENTIFIER => $recipientIdentifier,
