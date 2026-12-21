@@ -11,6 +11,8 @@ before starting to add changes. Use example [placed in the end of the page](#exa
 
 ## [Unreleased]
 
+- Making sure the original digital signature file sent for signing is deleted after the callback.
+
 ## [6.2.0] 2026-11-24
 
 - [PR-307](https://github.com/OS2Forms/os2forms/pull/307)

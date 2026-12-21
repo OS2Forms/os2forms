@@ -9,6 +9,7 @@ use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\Url;
+use Drupal\file\FileInterface;
 use Drupal\os2forms_digital_signature\Service\SigningDocumentResolver;
 use Drupal\os2forms_digital_signature\Service\SigningService;
 use Psr\Log\LoggerInterface;
@@ -156,9 +157,19 @@ class DigitalSignatureController extends ControllerBase {
       $webformSubmission->setLocked(TRUE);
       $webformSubmission->save();
 
-      // If file existing, resave the file to update the size and etc.
+      // If we are replacing the file, resave the content to update the size
+      // and etc.
       if ($fidToReplace) {
         $this->fileStorage->load($fidToReplace)?->save();
+      }
+      // If we are not replacing the file, we need to remove the original file
+      // we sent for signing.
+      else {
+        $originalFiles = $this->fileStorage->loadByProperties([
+          'uri' => "private://signing/{$uuid}.pdf",
+        ]);
+
+        $this->fileStorage->delete($originalFiles);
       }
     }
     catch (\Exception $e) {
