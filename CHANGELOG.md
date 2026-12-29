@@ -11,6 +11,11 @@ before starting to add changes. Use example [placed in the end of the page](#exa
 
 ## [Unreleased]
 
+## [6.2.1] 2026-12-29
+
+- [#412](https://github.com/OS2Forms/os2forms/issues/412)
+  Improved file lifecycle management in the Digital Signature module.
+
 ## [6.2.0] 2026-11-24
 
 - [PR-307](https://github.com/OS2Forms/os2forms/pull/307)

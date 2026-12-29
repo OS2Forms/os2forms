@@ -5,9 +5,11 @@
  * This module enables Digital Signature functionality for Webforms.
  */
 
+use Drupal\Core\File\Exception\FileException;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\StreamWrapper\StreamWrapperManager;
 use Drupal\os2forms_digital_signature\Form\SettingsForm;
+use Drupal\os2forms_digital_signature\Service\SigningService;
+use Drupal\webform\WebformSubmissionInterface;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
@@ -19,6 +21,34 @@ function os2forms_digital_signature_cron() {
   /** @var \Drupal\os2forms_digital_signature\Service\SigningService $service */
   $service = \Drupal::service('os2forms_digital_signature.signing_service');
   $service->deleteStalledSubmissions();
+}
+
+/**
+ * Implements hook_webform_submission_delete().
+ */
+function os2forms_digital_signature_webform_submission_delete(WebformSubmissionInterface $webform_submission): void {
+  \Drupal::service('os2forms_digital_signature.signing_service')->deleteSigningFile($webform_submission->uuid());
+
+  $webform = $webform_submission->getWebform();
+  if (!$webform) {
+    return;
+  }
+
+  // Generated signed PDFs are not registered in Webform's managed file usage.
+  $uri = SigningService::getSignedFileUri($webform->id(), $webform_submission->uuid());
+  if (!is_file($uri)) {
+    return;
+  }
+
+  try {
+    \Drupal::service('file_system')->delete($uri);
+  }
+  catch (FileException $e) {
+    \Drupal::logger('os2forms_digital_signature')->error('Failed to delete signed PDF %uri: @message', [
+      '%uri' => $uri,
+      '@message' => $e->getMessage(),
+    ]);
+  }
 }
 
 /**
@@ -53,7 +83,7 @@ function os2forms_digital_signature_webform_submission_form_alter(array &$form, 
  */
 function os2forms_digital_signature_file_download($uri) {
   // Only operate on files in the private directory.
-  if (StreamWrapperManager::getScheme($uri) === 'private' && str_starts_with(StreamWrapperManager::getTarget($uri), 'signing/')) {
+  if (str_starts_with($uri, SigningService::SIGNING_DIRECTORY . '/')) {
     // Get allowed IPs settings.
     $config = \Drupal::config(SettingsForm::$configName);
     $allowedIps = $config->get('os2forms_digital_signature_submission_allowed_ips');
