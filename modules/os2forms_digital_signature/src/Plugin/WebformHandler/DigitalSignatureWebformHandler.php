@@ -236,7 +236,7 @@ class DigitalSignatureWebformHandler extends WebformHandlerBase {
       return;
     }
 
-    $destinationDir = 'private://signing';
+    $destinationDir = SigningService::SIGNING_DIRECTORY;
     if (!$this->fileSystem->prepareDirectory($destinationDir, FileSystemInterface::CREATE_DIRECTORY)) {
       $this->logger->error('File directory cannot be created: %filedirectory', ['%filedirectory' => $destinationDir]);
       return;
