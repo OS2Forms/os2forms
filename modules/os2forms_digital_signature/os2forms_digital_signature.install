@@ -5,7 +5,10 @@
  * Install, update and uninstall for the os2forms_digital_signature module.
  */
 
+use Drupal\Component\Uuid\Uuid;
+use Drupal\Core\StreamWrapper\PrivateStream;
 use Drupal\os2forms_attachment\Os2formsAttachmentPrintBuilder;
+use Drupal\os2forms_digital_signature\Service\SigningService;
 use Drupal\webform\Entity\Webform;
 
 /**
@@ -144,4 +147,87 @@ function _os2forms_digital_signature_strip_legacy_props(array &$elements) {
     unset($value['#digital_signature'], $value['#digital_signature_position']);
     _os2forms_digital_signature_strip_legacy_props($value);
   }
+}
+
+/**
+ * Delete managed signing copies for locked or missing submissions.
+ */
+function os2forms_digital_signature_update_10002() {
+  if (!PrivateStream::basePath() || !is_dir(PrivateStream::basePath())) {
+    return t('Skipped signing file cleanup because private storage is unavailable.');
+  }
+
+  $directory = SigningService::SIGNING_DIRECTORY . '/';
+  $storage = \Drupal::entityTypeManager()->getStorage('file');
+  $fids = $storage->getQuery()
+    ->accessCheck(FALSE)
+    ->condition('uri', $directory, 'STARTS_WITH')
+    ->execute();
+
+  $deleted = 0;
+  foreach ($fids as $fid) {
+    $file = $storage->load($fid);
+    if (!$file) {
+      continue;
+    }
+
+    $uuid = basename($file->getFileUri(), '.pdf');
+    if (!Uuid::isValid($uuid) || $file->getFileUri() !== $directory . $uuid . '.pdf') {
+      continue;
+    }
+
+    // An unlocked submission may still need its unsigned copy.
+    $submission = \Drupal::database()->select('webform_submission', 's')
+      ->fields('s', ['locked'])
+      ->condition('uuid', $uuid)
+      ->execute()->fetchObject();
+    if ($submission && !$submission->locked) {
+      continue;
+    }
+
+    $file->delete();
+    $deleted++;
+  }
+
+  return t('Deleted @count managed signing files.', ['@count' => $deleted]);
+}
+
+/**
+ * Delete signed PDFs whose webform submissions no longer exist.
+ */
+function os2forms_digital_signature_update_10003() {
+  $root = PrivateStream::basePath();
+  if (!$root || !is_dir("$root/webform") || is_link("$root/webform")) {
+    return t('No private webform directory available for signed PDF cleanup.');
+  }
+
+  $directory = realpath("$root/webform");
+  if ($directory === FALSE) {
+    throw new \RuntimeException('Unable to resolve the private webform directory.');
+  }
+  $files = glob(addcslashes($directory, '\\*?[') . '/*/digital_signature/*.pdf', GLOB_NOSORT);
+  if ($files === FALSE) {
+    throw new \RuntimeException('Unable to scan signed PDF directories.');
+  }
+
+  $fileSystem = \Drupal::service('file_system');
+  $deleted = 0;
+  foreach ($files as $file) {
+    $uuid = basename($file, '.pdf');
+    // Skip unrelated files and paths that traverse symlinks.
+    if (!Uuid::isValid($uuid) || !is_file($file) || realpath($file) !== $file) {
+      continue;
+    }
+
+    $sid = \Drupal::database()->select('webform_submission', 's')
+      ->fields('s', ['sid'])
+      ->condition('uuid', $uuid)
+      ->execute()->fetchField();
+    if ($sid === FALSE) {
+      $fileSystem->delete($file);
+      $deleted++;
+    }
+  }
+
+  return t('Deleted @count orphaned signed PDFs.', ['@count' => $deleted]);
 }

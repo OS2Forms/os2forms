@@ -140,7 +140,7 @@ class DigitalSignatureController extends ControllerBase {
 
     if (!$expectedFileUri) {
       // Prepare the directory to ensure it exists and is writable.
-      $expectedFileUri = "private://webform/$webformId/digital_signature/$uuid.pdf";
+      $expectedFileUri = SigningService::getSignedFileUri($webformId, $uuid);
       $directory = dirname($expectedFileUri);
 
       if (!$this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY)) {
@@ -156,10 +156,14 @@ class DigitalSignatureController extends ControllerBase {
       $webformSubmission->setLocked(TRUE);
       $webformSubmission->save();
 
-      // If file existing, resave the file to update the size and etc.
+      // If we are replacing the file, resave the content to update the size
+      // and etc.
       if ($fidToReplace) {
         $this->fileStorage->load($fidToReplace)?->save();
       }
+
+      // Remove the unsigned copy after successful signing.
+      $this->signingService->deleteSigningFile($uuid);
     }
     catch (\Exception $e) {
       $this->logger->error('Failed to write to file %uri: @message',

@@ -18,6 +18,11 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 class SigningService {
 
   /**
+   * Directory for PDF files awaiting signature.
+   */
+  public const SIGNING_DIRECTORY = 'private://signing';
+
+  /**
    * The config.
    *
    * @var \Drupal\Core\Config\ImmutableConfig
@@ -38,6 +43,11 @@ class SigningService {
    */
   private readonly EntityStorageInterface $webformSubmissionStorage;
 
+  /**
+   * Storage for managed signing files.
+   */
+  private readonly EntityStorageInterface $fileStorage;
+
   public function __construct(
     private readonly ClientInterface $httpClient,
     private readonly TimeInterface $time,
@@ -46,6 +56,7 @@ class SigningService {
     private readonly LoggerChannelInterface $logger,
   ) {
     $this->config = $configFactory->get(SettingsForm::$configName);
+    $this->fileStorage = $entityTypeManager->getStorage('file');
     $this->webformStorage = $entityTypeManager->getStorage('webform');
     $this->webformSubmissionStorage = $entityTypeManager->getStorage('webform_submission');
   }
@@ -172,6 +183,23 @@ class SigningService {
   private function getHash(string $value) : string {
     $hashSalt = $this->config->get('os2forms_digital_signature_sign_hash_salt');
     return sha1($hashSalt . $value);
+  }
+
+  /**
+   * Returns the URI of a generated signed PDF.
+   */
+  public static function getSignedFileUri(string $webformId, string $uuid): string {
+    return "private://webform/$webformId/digital_signature/$uuid.pdf";
+  }
+
+  /**
+   * Deletes the unsigned signing copy for a webform submission UUID.
+   */
+  public function deleteSigningFile(string $uuid): void {
+    $files = $this->fileStorage->loadByProperties([
+      'uri' => self::SIGNING_DIRECTORY . "/{$uuid}.pdf",
+    ]);
+    $this->fileStorage->delete($files);
   }
 
   /**
